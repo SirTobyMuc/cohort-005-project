@@ -1,6 +1,6 @@
 import { createTestDb, seedBaseData, type TestDb } from "~/test/setup";
 import * as schema from "~/db/schema";
-import { markdown } from "~/lib/text";
+import type { Notifications } from "~/lib/notifications.server";
 import { createLessonViewer } from "../index.server";
 
 /**
@@ -77,22 +77,55 @@ export function watch(
     .run();
 }
 
-export function postComment(
-  db: TestDb,
+/** Notifications that go nowhere: the thread does not read them. */
+const silentNotifications = {
+  send: async () => {},
+  feedCredentials: async () => null,
+  identifyUser: async () => {},
+  getPreferences: async () => null,
+  mergePreferences: async () => {},
+  archiveForComment: async () => {},
+} satisfies Notifications;
+
+type Viewer = CourseFixture["viewer"];
+
+/** Posts a Discussion Question, or a Discussion Reply when `parentId` is set. */
+export async function postComment(
+  viewer: Viewer,
   values: {
     lessonId: number;
     userId: number;
     body: string;
     parentId?: number;
     createdAt: string;
-    deletedAt?: string;
   }
 ) {
-  return db
-    .insert(schema.comments)
-    .values({ ...values, body: markdown(values.body) })
-    .returning()
-    .get();
+  const posted = await viewer.createComment(
+    values.userId,
+    values.lessonId,
+    values.parentId ?? null,
+    values.body,
+    new Date(values.createdAt),
+    silentNotifications
+  );
+  if (!posted.ok) throw new Error(posted.error);
+  return posted.comment;
+}
+
+/** Deletes the author's own comment. */
+export async function removeComment(
+  viewer: Viewer,
+  comment: { id: number; userId: number },
+  deletedAt: string
+) {
+  const deleted = await viewer.deleteComment(
+    comment.id,
+    comment.userId,
+    false,
+    new Date(deletedAt),
+    silentNotifications
+  );
+  if (!deleted.ok) throw new Error(deleted.error);
 }
 
 /**

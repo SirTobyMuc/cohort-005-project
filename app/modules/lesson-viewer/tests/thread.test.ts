@@ -1,21 +1,26 @@
 import { describe, it, expect } from "vitest";
 import * as schema from "~/db/schema";
-import { addStudent, postComment, setUpCourse } from "./fixtures";
+import {
+  addStudent,
+  postComment,
+  removeComment,
+  setUpCourse,
+} from "./fixtures";
 
 const AT = (minute: number) =>
   new Date(Date.UTC(2026, 10, 1, 9, minute)).toISOString();
 
 describe("the lesson's discussion", () => {
   it("nests replies under their question, oldest first, and renders the bodies", async () => {
-    const { db, viewer, base, lessons } = setUpCourse();
+    const { viewer, base, lessons } = setUpCourse();
     const lessonId = lessons[0].id;
-    const question = postComment(db, {
+    const question = await postComment(viewer, {
       lessonId,
       userId: base.user.id,
       body: "Why **strict**?",
       createdAt: AT(1),
     });
-    postComment(db, {
+    await postComment(viewer, {
       lessonId,
       userId: base.instructor.id,
       body: "It catches bugs.",
@@ -37,22 +42,22 @@ describe("the lesson's discussion", () => {
   });
 
   it("keeps a deleted question that still has replies, without its body", async () => {
-    const { db, viewer, base, lessons } = setUpCourse();
+    const { viewer, base, lessons } = setUpCourse();
     const lessonId = lessons[0].id;
-    const question = postComment(db, {
+    const question = await postComment(viewer, {
       lessonId,
       userId: base.user.id,
       body: "Secret",
       createdAt: AT(1),
-      deletedAt: AT(5),
     });
-    postComment(db, {
+    await postComment(viewer, {
       lessonId,
       userId: base.instructor.id,
       body: "Answer",
       parentId: question.id,
       createdAt: AT(2),
     });
+    await removeComment(viewer, question, AT(5));
 
     const [shown] = await viewer.getRenderedThread(lessonId);
 
@@ -61,44 +66,44 @@ describe("the lesson's discussion", () => {
   });
 
   it("drops a deleted question with no replies left, and deleted replies", async () => {
-    const { db, viewer, base, lessons } = setUpCourse();
+    const { viewer, base, lessons } = setUpCourse();
     const lessonId = lessons[0].id;
-    const question = postComment(db, {
+    const question = await postComment(viewer, {
       lessonId,
       userId: base.user.id,
       body: "Gone",
       createdAt: AT(1),
-      deletedAt: AT(5),
     });
-    postComment(db, {
+    const reply = await postComment(viewer, {
       lessonId,
       userId: base.instructor.id,
       body: "Also gone",
       parentId: question.id,
       createdAt: AT(2),
-      deletedAt: AT(6),
     });
+    await removeComment(viewer, question, AT(5));
+    await removeComment(viewer, reply, AT(6));
 
     expect(await viewer.getRenderedThread(lessonId)).toEqual([]);
   });
 
   it("hides a deleted reply under a live question", async () => {
-    const { db, viewer, base, lessons } = setUpCourse();
+    const { viewer, base, lessons } = setUpCourse();
     const lessonId = lessons[0].id;
-    const question = postComment(db, {
+    const question = await postComment(viewer, {
       lessonId,
       userId: base.user.id,
       body: "Still here",
       createdAt: AT(1),
     });
-    postComment(db, {
+    const reply = await postComment(viewer, {
       lessonId,
       userId: base.instructor.id,
       body: "Retracted",
       parentId: question.id,
       createdAt: AT(2),
-      deletedAt: AT(3),
     });
+    await removeComment(viewer, reply, AT(3));
 
     const [shown] = await viewer.getRenderedThread(lessonId);
 
@@ -118,13 +123,13 @@ describe("the lesson's discussion", () => {
       })
       .returning()
       .get();
-    postComment(db, {
+    await postComment(viewer, {
       lessonId,
       userId: admin.id,
       body: "Admin here",
       createdAt: AT(1),
     });
-    postComment(db, {
+    await postComment(viewer, {
       lessonId,
       userId: base.user.id,
       body: "Student here",
@@ -139,7 +144,7 @@ describe("the lesson's discussion", () => {
   it("shows only this lesson's comments, and finds one by id", async () => {
     const { db, viewer, lessons } = setUpCourse();
     const student = addStudent(db, "Ada").id;
-    const elsewhere = postComment(db, {
+    const elsewhere = await postComment(viewer, {
       lessonId: lessons[1].id,
       userId: student,
       body: "Other lesson",
