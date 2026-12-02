@@ -57,6 +57,30 @@ const deleteCommentSchema = z.object({
   commentId: z.coerce.number().int(),
 });
 
+const QUESTION_FIELD = "question-";
+
+/**
+ * A quiz posts its id and one "question-{questionId}" field per answered
+ * question, valued with the chosen option id.
+ */
+const submitQuizSchema = z.object({
+  quizId: z.coerce.number().int().positive(),
+  selectedAnswers: z.record(
+    z.string().regex(/^\d+$/),
+    z.coerce.number().int().positive()
+  ),
+});
+
+function readQuizSubmission(formData: FormData) {
+  const selectedAnswers: Record<string, FormDataEntryValue> = {};
+  for (const [key, value] of formData.entries()) {
+    if (key.startsWith(QUESTION_FIELD)) {
+      selectedAnswers[key.slice(QUESTION_FIELD.length)] = value;
+    }
+  }
+  return { quizId: formData.get("quizId"), selectedAnswers };
+}
+
 /**
  * The course named by this route's slug, through this lesson. A lesson in
  * another course, or a malformed lesson id, counts as not found.
@@ -335,27 +359,16 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
-      throw data("Invalid quiz ID", { status: 400 });
+    const parsed = submitQuizSchema.safeParse(readQuizSubmission(formData));
+    if (!parsed.success) {
+      throw data("Invalid quiz submission", { status: 400 });
     }
+    const { quizId, selectedAnswers } = parsed.data;
     // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
     // posting its id to this route.
     const quiz = lessonViewer.getQuiz(quizId);
     if (!quiz || quiz.lessonId !== lessonId) {
       throw data("Quiz not found", { status: 404 });
-    }
-
-    // Collect answers: form fields named "question-{questionId}" with value = optionId
-    const selectedAnswers: Record<number, number> = {};
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
-      }
     }
 
     const result = lessonViewer.submitQuiz({
