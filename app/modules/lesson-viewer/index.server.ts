@@ -15,6 +15,15 @@ import {
   renderThread,
 } from "./lib/thread.server";
 import { computeResult, getLessonQuiz, getQuizById } from "./lib/quiz.server";
+import {
+  createComment,
+  deleteComment,
+  editComment,
+} from "~/lib/comments.server";
+import { isBookmarked, toggleBookmark } from "~/lib/bookmarks.server";
+import { getNote, saveNote } from "~/lib/notes.server";
+
+type Rest<F> = F extends (db: Db, ...rest: infer R) => infer _ ? R : never;
 
 export type { LessonQuiz, QuizResult } from "./lib/quiz.server";
 
@@ -48,6 +57,22 @@ export function createLessonViewer(db: Db) {
     /** The lesson's discussion, with every body rendered to safe HTML. */
     getRenderedThread: async (lessonId: number) =>
       renderThread(getLessonThread(db, lessonId)),
+
+    // The discussion's writes, the Bookmark and the Note live in app/lib and
+    // are shared with other pages; the viewer binds them to its database so
+    // the lesson route never imports it.
+    createComment: (...args: Rest<typeof createComment>) =>
+      createComment(db, ...args),
+    editComment: (...args: Rest<typeof editComment>) =>
+      editComment(db, ...args),
+    deleteComment: (...args: Rest<typeof deleteComment>) =>
+      deleteComment(db, ...args),
+    isBookmarked: (...args: Rest<typeof isBookmarked>) =>
+      isBookmarked(db, ...args),
+    toggleBookmark: (...args: Rest<typeof toggleBookmark>) =>
+      toggleBookmark(db, ...args),
+    getNote: (...args: Rest<typeof getNote>) => getNote(db, ...args),
+    saveNote: (...args: Rest<typeof saveNote>) => saveNote(db, ...args),
 
     getQuiz: (quizId: number) => getQuizById(db, quizId),
     getLessonQuiz: (lessonId: number, userId: number | null) =>

@@ -7,14 +7,7 @@ import {
   type DenialReason,
 } from "~/modules/permissions/course-permissions.server";
 import { lessonViewer } from "~/modules/lesson-viewer/index.server";
-import {
-  createComment,
-  deleteComment,
-  editComment,
-} from "~/lib/comments.server";
 import { defaultNotifications } from "~/lib/notifications.server";
-import { isBookmarked, toggleBookmark } from "~/lib/bookmarks.server";
-import { getNote, saveNote } from "~/lib/notes.server";
 import { MAX_NOTE_LENGTH } from "~/lib/notes";
 import { CommentThread } from "~/components/comment-thread";
 import { LessonNote } from "~/components/lesson-note";
@@ -26,7 +19,6 @@ import { LessonPagination } from "~/components/lesson/lesson-pagination";
 import { LockedLesson } from "~/components/lesson/locked-lesson";
 import { QuizSection } from "~/components/lesson/quiz-section";
 import { useAutoplay } from "~/components/lesson/use-autoplay";
-import { db } from "~/db";
 import { Card, CardContent } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { AlertTriangle, Clock, Github } from "lucide-react";
@@ -161,9 +153,11 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const comments = await lessonViewer.getRenderedThread(lessonId);
 
   const bookmarked = currentUserId
-    ? isBookmarked(db, currentUserId, lessonId)
+    ? lessonViewer.isBookmarked(currentUserId, lessonId)
     : false;
-  const note = currentUserId ? getNote(db, currentUserId, lessonId) : undefined;
+  const note = currentUserId
+    ? lessonViewer.getNote(currentUserId, lessonId)
+    : undefined;
 
   // Render lesson content from Markdown to HTML server-side
   const contentHtml = lesson.content
@@ -243,8 +237,7 @@ export async function action({ params, request }: Route.ActionArgs) {
         if (!parsed.success) {
           return { ok: false, error: "Enter a comment before posting." };
         }
-        const created = await createComment(
-          db,
+        const created = await lessonViewer.createComment(
           currentUserId,
           lessonId,
           parsed.data.parentId ?? null,
@@ -267,8 +260,7 @@ export async function action({ params, request }: Route.ActionArgs) {
         if (!existing || existing.lessonId !== lessonId) {
           throw data("Comment not found", { status: 404 });
         }
-        const edited = editComment(
-          db,
+        const edited = lessonViewer.editComment(
           parsed.data.commentId,
           currentUserId,
           parsed.data.body,
@@ -290,8 +282,7 @@ export async function action({ params, request }: Route.ActionArgs) {
       // else's takes the manage capability.
       const decisions = coursePermissions.decide(person, ref);
       const canModerate = decisions.found && decisions.manage.allowed;
-      const deleted = await deleteComment(
-        db,
+      const deleted = await lessonViewer.deleteComment(
         parsed.data.commentId,
         currentUserId,
         canModerate,
@@ -312,8 +303,7 @@ export async function action({ params, request }: Route.ActionArgs) {
 
   if (intent === "toggle-bookmark" || intent === "save-note") {
     if (intent === "toggle-bookmark") {
-      const bookmarked = toggleBookmark(
-        db,
+      const bookmarked = lessonViewer.toggleBookmark(
         currentUserId,
         lessonId,
         new Date()
@@ -325,8 +315,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     if (!parsed.success) {
       return { ok: false, error: parsed.errors.body };
     }
-    const saved = saveNote(
-      db,
+    const saved = lessonViewer.saveNote(
       currentUserId,
       lessonId,
       parsed.data.body,
