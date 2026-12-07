@@ -115,8 +115,27 @@ describe("submitting a quiz", () => {
 
     expect(
       viewer.getLessonQuiz(lessons[0].id, base.user.id).bestAttempt
-    ).toEqual({ score: 0.5, passed: false });
+    ).toEqual({ score: 0.5, passed: true });
     expect(viewer.getLessonQuiz(lessons[0].id, null).bestAttempt).toBeNull();
+  });
+
+  it("passes at the quiz's own passing score and fails below it", () => {
+    const { db, viewer, base, lessons } = setUpCourse();
+    const { quiz, multipleChoice, trueFalse } = addQuiz(db, lessons[0].id);
+    const submit = (answers: Record<number, number>) =>
+      viewer.submitQuiz({
+        userId: base.user.id,
+        quizId: quiz.id,
+        selectedAnswers: answers,
+      });
+
+    expect(
+      submit({ [multipleChoice.id]: multipleChoice.optionIds[1] })
+    ).toMatchObject({ score: 0.5, passed: true });
+    expect(submit({ [trueFalse.id]: trueFalse.optionIds[1] })).toMatchObject({
+      score: 0,
+      passed: false,
+    });
   });
 
   it("finds a quiz by id and gives no result for an unknown quiz", () => {
