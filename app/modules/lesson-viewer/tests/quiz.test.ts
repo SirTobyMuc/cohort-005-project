@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addQuiz, setUpCourse } from "./fixtures";
+import { addEmptyQuiz, addQuiz, setUpCourse } from "./fixtures";
 
 describe("the lesson's quiz", () => {
   it("has none when the lesson has no quiz", () => {
@@ -136,6 +136,19 @@ describe("submitting a quiz", () => {
       score: 0,
       passed: false,
     });
+  });
+
+  it("scores a quiz with no questions as zero, not NaN", () => {
+    const { db, viewer, base, lessons } = setUpCourse();
+    const quiz = addEmptyQuiz(db, lessons[0].id);
+
+    expect(
+      viewer.submitQuiz({
+        userId: base.user.id,
+        quizId: quiz.id,
+        selectedAnswers: {},
+      })
+    ).toMatchObject({ score: 0, passed: false, totalQuestions: 0 });
   });
 
   it("finds a quiz by id and gives no result for an unknown quiz", () => {

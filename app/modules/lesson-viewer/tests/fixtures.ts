@@ -131,16 +131,21 @@ export async function removeComment(
   if (!deleted.ok) throw new Error(deleted.error);
 }
 
+/** A quiz on `lessonId` with no questions yet, passing at 50%. */
+export function addEmptyQuiz(db: TestDb, lessonId: number) {
+  return db
+    .insert(schema.quizzes)
+    .values({ lessonId, title: "Check yourself", passingScore: 0.5 })
+    .returning()
+    .get();
+}
+
 /**
  * A two-question quiz on `lessonId`: a multiple-choice question whose second
  * option is right, and a true/false question whose first option is right.
  */
 export function addQuiz(db: TestDb, lessonId: number) {
-  const quiz = db
-    .insert(schema.quizzes)
-    .values({ lessonId, title: "Check yourself", passingScore: 0.5 })
-    .returning()
-    .get();
+  const quiz = addEmptyQuiz(db, lessonId);
 
   const addQuestion = (
     questionType: schema.QuestionType,
