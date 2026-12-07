@@ -8,7 +8,11 @@ import {
   getModuleById,
   getUserById,
 } from "./lib/course.server";
-import { markLessonComplete, recordLessonVisit } from "./lib/progress.server";
+import {
+  markLessonComplete,
+  recordLessonVisit,
+  recordWatchEvent,
+} from "./lib/progress.server";
 import {
   getCommentById,
   getLessonThread,
@@ -52,6 +56,8 @@ export function createLessonViewer(db: Db) {
     markLessonComplete: (
       completion: Parameters<typeof markLessonComplete>[1]
     ) => markLessonComplete(db, completion),
+    recordWatchEvent: (event: Parameters<typeof recordWatchEvent>[1]) =>
+      recordWatchEvent(db, event),
 
     getComment: (commentId: number) => getCommentById(db, commentId),
     /** The lesson's discussion, with every body rendered to safe HTML. */

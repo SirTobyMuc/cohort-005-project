@@ -81,13 +81,13 @@ describe("where the person is in the video", () => {
     const fixture = setUpCourse();
     const student = fixture.base.user.id;
     const lessonId = fixture.lessons[0].id;
-    watch(fixture.db, {
+    watch(fixture.viewer, {
       userId: student,
       lessonId,
       positionSeconds: 300,
       createdAt: "2026-11-01T09:00:00.000Z",
     });
-    watch(fixture.db, {
+    watch(fixture.viewer, {
       userId: student,
       lessonId,
       positionSeconds: 120,
@@ -105,7 +105,7 @@ describe("where the person is in the video", () => {
     const fixture = setUpCourse();
     const student = fixture.base.user.id;
     const lessonId = fixture.lessons[0].id;
-    watch(fixture.db, { userId: student, lessonId, positionSeconds: 900 });
+    watch(fixture.viewer, { userId: student, lessonId, positionSeconds: 900 });
 
     expect(visit(fixture, student, 0).watchProgress).toBe(100);
   });
@@ -123,7 +123,7 @@ describe("where the person is in the video", () => {
     const fixture = setUpCourse();
     const student = fixture.base.user.id;
     const lessonId = fixture.lessons[1].id;
-    watch(fixture.db, { userId: student, lessonId, positionSeconds: 300 });
+    watch(fixture.viewer, { userId: student, lessonId, positionSeconds: 300 });
 
     expect(visit(fixture, student, 1)).toMatchObject({
       lastWatchPosition: 0,

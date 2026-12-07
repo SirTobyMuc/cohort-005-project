@@ -110,6 +110,23 @@ export function markLessonInProgress(db: Db, userId: number, lessonId: number) {
     .get();
 }
 
+/** Records where the person is in the lesson's video at `at`. */
+export function recordWatchEvent(
+  db: Db,
+  event: {
+    userId: number;
+    lessonId: number;
+    eventType: string;
+    positionSeconds: number;
+    at: Date;
+  }
+) {
+  const { at, ...values } = event;
+  db.insert(videoWatchEvents)
+    .values({ ...values, createdAt: at.toISOString() })
+    .run();
+}
+
 export function getLastWatchPosition(db: Db, userId: number, lessonId: number) {
   const lastEvent = db
     .select()

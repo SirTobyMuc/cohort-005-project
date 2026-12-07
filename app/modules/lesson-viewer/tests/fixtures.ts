@@ -64,7 +64,7 @@ export function addStudent(db: TestDb, name: string) {
 }
 
 export function watch(
-  db: TestDb,
+  viewer: CourseFixture["viewer"],
   event: {
     userId: number;
     lessonId: number;
@@ -72,9 +72,12 @@ export function watch(
     createdAt?: string;
   }
 ) {
-  db.insert(schema.videoWatchEvents)
-    .values({ ...event, eventType: "progress" })
-    .run();
+  const { createdAt = "2026-11-01T09:00:00.000Z", ...values } = event;
+  viewer.recordWatchEvent({
+    ...values,
+    eventType: "progress",
+    at: new Date(createdAt),
+  });
 }
 
 /** Notifications that go nowhere: the thread does not read them. */
