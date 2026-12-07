@@ -13,7 +13,7 @@ export function getQuizByLessonId(db: Db, lessonId: number) {
 }
 
 export function getQuizWithQuestions(db: Db, quizId: number) {
-  const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
+  const quiz = getQuizById(db, quizId);
   if (!quiz) return null;
 
   const questions = db
@@ -79,97 +79,69 @@ export function computeResult(
     selectedAnswers,
   }: { userId: number; quizId: number; selectedAnswers: Record<number, number> }
 ) {
-  try {
-    const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
-    if (!quiz) {
-      console.error("quiz not found");
-      return null;
-    }
+  const quiz = getQuizWithQuestions(db, quizId);
+  if (!quiz) return null;
 
-    const questions = db
-      .select()
-      .from(quizQuestions)
-      .where(eq(quizQuestions.quizId, quizId))
-      .orderBy(quizQuestions.position)
-      .all();
-
-    const options = listOptions(
-      db,
-      questions.map((q) => q.id)
-    );
-
-    let correct = 0;
-    const total = questions.length;
-    const questionResults: QuestionResult[] = [];
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      const selected = selectedAnswers[q.id];
-
-      if (!selected) {
-        questionResults.push({
-          questionId: q.id,
-          correct: false,
-          selectedOptionId: null,
-          correctOptionId: null,
-        });
-        continue;
-      }
-
-      const correctOptionId =
-        options.find((o) => o.questionId === q.id && o.isCorrect)?.id ?? null;
-
-      const isCorrect = selected === correctOptionId;
-      if (isCorrect) correct++;
-
-      questionResults.push({
+  let correct = 0;
+  const questionResults: QuestionResult[] = quiz.questions.map((q) => {
+    const selected = selectedAnswers[q.id];
+    if (!selected) {
+      return {
         questionId: q.id,
-        correct: isCorrect,
-        selectedOptionId: selected,
-        correctOptionId,
-      });
+        correct: false,
+        selectedOptionId: null,
+        correctOptionId: null,
+      };
     }
 
-    const scoreValue = total > 0 ? correct / total : 0;
-    const passed = scoreValue >= quiz.passingScore;
-    const grade = calculateGrade(scoreValue);
-
-    const attempt = db.transaction((tx) => {
-      const inserted = tx
-        .insert(quizAttempts)
-        .values({ userId, quizId, score: scoreValue, passed })
-        .returning()
-        .get();
-
-      const answers = questionResults.flatMap((result) =>
-        result.selectedOptionId === null
-          ? []
-          : [
-              {
-                attemptId: inserted.id,
-                questionId: result.questionId,
-                selectedOptionId: result.selectedOptionId,
-              },
-            ]
-      );
-      if (answers.length > 0) tx.insert(quizAnswers).values(answers).run();
-
-      return inserted;
-    });
-
+    const correctOptionId = q.options.find((o) => o.isCorrect)?.id ?? null;
+    const isCorrect = selected === correctOptionId;
+    if (isCorrect) correct++;
     return {
-      attemptId: attempt.id,
-      score: scoreValue,
-      passed,
-      grade,
-      totalCorrect: correct,
-      totalQuestions: total,
-      questionResults,
+      questionId: q.id,
+      correct: isCorrect,
+      selectedOptionId: selected,
+      correctOptionId,
     };
-  } catch (error) {
-    console.error(error);
-    return null;
-  }
+  });
+
+  const total = quiz.questions.length;
+  const scoreValue = total > 0 ? correct / total : 0;
+  const passed = scoreValue >= quiz.passingScore;
+  const grade = calculateGrade(scoreValue);
+
+  const attempt = db.transaction((tx) => {
+    const inserted = tx
+      .insert(quizAttempts)
+      .values({ userId, quizId, score: scoreValue, passed })
+      .returning()
+      .get();
+
+    const answers = questionResults.flatMap((result) =>
+      result.selectedOptionId === null
+        ? []
+        : [
+            {
+              attemptId: inserted.id,
+              questionId: result.questionId,
+              selectedOptionId: result.selectedOptionId,
+            },
+          ]
+    );
+    if (answers.length > 0) tx.insert(quizAnswers).values(answers).run();
+
+    return inserted;
+  });
+
+  return {
+    attemptId: attempt.id,
+    score: scoreValue,
+    passed,
+    grade,
+    totalCorrect: correct,
+    totalQuestions: total,
+    questionResults,
+  };
 }
 
 /** The scored outcome of one quiz attempt. */
@@ -210,7 +182,7 @@ export function getLessonQuiz(
   let quiz: LessonQuiz | null = null;
   const quizData = getQuizWithQuestions(db, quizRecord.id);
   if (quizData) {
-    // Strip isCorrect from options so answers aren't leaked to the client
+    // Options leave without isCorrect: this goes to the browser.
     quiz = {
       id: quizData.id,
       title: quizData.title,
