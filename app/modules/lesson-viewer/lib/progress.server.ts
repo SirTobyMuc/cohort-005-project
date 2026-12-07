@@ -193,9 +193,9 @@ export function recordLessonVisit(
 ) {
   markLessonInProgress(db, userId, lesson.id);
   const progress = getLessonProgress(db, userId, lesson.id);
-  const lessonStatus: string | null = progress?.status ?? null;
+  const lessonStatus: LessonProgressStatus | null = progress?.status ?? null;
 
-  const lessonProgressMap: Record<number, string> = {};
+  const lessonProgressMap: Record<number, LessonProgressStatus> = {};
   for (const record of getLessonProgressForCourse(db, userId, courseId)) {
     lessonProgressMap[record.lessonId] = record.status;
   }

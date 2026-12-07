@@ -18,7 +18,7 @@ export function CurriculumSidebar({
     lessons: Array<{ id: number; title: string }>;
   }>;
   currentLessonId: number;
-  lessonProgressMap: Record<number, string>;
+  lessonProgressMap: Record<number, LessonProgressStatus>;
   enrolled: boolean;
 }) {
   // Find which module the current lesson belongs to
